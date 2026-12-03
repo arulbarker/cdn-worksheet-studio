@@ -2515,6 +2515,9 @@ globalThis.WS = globalThis.WS || {};
       'aim.kosong': 'Belum ada worksheet. Tekan "Acak Sekali Klik" untuk mulai.',
       'aim.proses': 'AI sedang bekerja…',
       'aim.selesai': 'Selesai.',
+      'aim.sebagian': 'Ada lembar yang gagal dibuat.',
+      'aim.sebagianAkses': 'Ada lembar yang ditolak Google. Kalau tetap ditolak, muat ulang halaman Gemini.',
+      'aim.ulangGagal': 'Ulangi yang gagal',
       'aim.kuota': 'Semua halaman gagal. Coba lagi nanti, atau akun Google ini sudah mencapai batas.',
       'aim.koneksi': 'Gambar gagal dimuat. Periksa koneksi internet, lalu tekan Buat lagi.',
       'aim.akses': 'Google menolak akses AI di halaman ini. Muat ulang halaman Gemini (pastikan sudah masuk akun Google), lalu tekan Buat lagi.',
@@ -3517,12 +3520,17 @@ globalThis.WS = globalThis.WS || {};
     await Promise.all(Array.from({ length: Math.min(LIMIT, docs.length) }, worker));
   }
 
+  function gagal(docs) {
+    return docs.filter(d => d.pages[0].items[0].status === 'gagal');
+  }
+
   function pesanAkhir(docs) {
-    const items = docs.map(d => d.pages[0].items[0]);
-    const gagal = items.filter(it => it.status === 'gagal');
-    if (gagal.length < items.length) return 'aim.selesai';
-    if (gagal.every(it => /^ikon:/.test(it.galat || ''))) return 'aim.koneksi';
-    return gagal.some(it => /\[40[13](?!\d)/.test(it.galat || '')) ? 'aim.akses' : 'aim.kuota';
+    const items = gagal(docs).map(d => d.pages[0].items[0]);
+    if (!items.length) return 'aim.selesai';
+    const akses = items.some(it => /\[40[13](?!\d)/.test(it.galat || ''));
+    if (items.length < docs.length) return akses ? 'aim.sebagianAkses' : 'aim.sebagian';
+    if (items.every(it => /^ikon:/.test(it.galat || ''))) return 'aim.koneksi';
+    return akses ? 'aim.akses' : 'aim.kuota';
   }
 
   function alasanCek(doc) {
@@ -3531,7 +3539,7 @@ globalThis.WS = globalThis.WS || {};
     return (doc.resepId + ' ' + it.masalah.join(' | ')).slice(0, 240);
   }
 
-  WS.aiPages = { run, fill, toJpeg, pesanAkhir, alasanCek };
+  WS.aiPages = { run, fill, toJpeg, gagal, pesanAkhir, alasanCek };
 })(globalThis.WS);
 
 /* pdf/export.js */
@@ -4089,6 +4097,7 @@ globalThis.WS = globalThis.WS || {};
     root.querySelectorAll('[data-ai="acak"],[data-ai="custom"]').forEach(b => { b.disabled = on || (b.dataset.ai === 'custom' && !st.jenis); });
     root.querySelector('[data-ai="batal"]').hidden = !on;
     if (on) root.querySelector('.aim-status').textContent = t('aim.proses');
+    renderUnduh();
   }
 
   async function start(docs) {
@@ -4136,6 +4145,10 @@ globalThis.WS = globalThis.WS || {};
     const semua = root.querySelector('[data-ai="semua"]');
     semua.hidden = !st.pilih.size || siap <= n;
     semua.textContent = t('aim.pilihSemua') + ' (' + siap + ')';
+    const g = WS.aiPages.gagal(st.docs).length;
+    const ulang = root.querySelector('[data-ai="ulangGagal"]');
+    ulang.hidden = !g || !!st.ctrl;
+    ulang.textContent = t('aim.ulangGagal') + ' (' + g + ')';
   }
 
   function startBaru(docs) {
@@ -4202,6 +4215,19 @@ globalThis.WS = globalThis.WS || {};
       if (old.id) WS.store.docs.del(old.id);
       return start([fresh]);
     },
+    ulangGagal() {
+      if (st.ctrl) return WS.uiNotify(t('aim.tunggu'));
+      const lama = WS.aiPages.gagal(st.docs);
+      if (!lama.length) return;
+      const fresh = lama.map(old => {
+        const f = stamp(WS.doc.create(old.resepId, old.params, WS.rng.newSeed()));
+        if (st.pilih.delete(old)) st.pilih.add(f);
+        return f;
+      });
+      st.docs = st.docs.filter(d => !lama.includes(d));
+      WS.telemetry.event('ai_ulang_gagal', String(lama.length));
+      return start(fresh);
+    },
     hapus(i) {
       const old = st.docs[i];
       st.pilih.delete(old);
@@ -4235,7 +4261,7 @@ globalThis.WS = globalThis.WS || {};
     root = host;
     WS.profil.onChange(renderGallery);
     root.innerHTML = '<div class="aim-controls"></div><div class="aim-main"><div class="aim-toolbar" style="position:sticky;top:56px;z-index:5;background:var(--bg);padding:8px 0"><span class="aim-status"></span>' +
-      '<button type="button" class="btn" data-ai="semua" hidden></button><button type="button" class="btn" data-ai="batal" hidden></button><button type="button" class="btn" data-ai="bundle"></button>' +
+      '<button type="button" class="btn" data-ai="semua" hidden></button><button type="button" class="btn" data-ai="ulangGagal" hidden></button><button type="button" class="btn" data-ai="batal" hidden></button><button type="button" class="btn" data-ai="bundle"></button>' +
       '<button type="button" class="btn btn-success" data-ai="pdf"></button></div><div class="aim-gallery"></div></div>';
     root.querySelector('[data-ai="batal"]').textContent = t('aim.batal');
     root.querySelector('[data-ai="bundle"]').textContent = t('aim.bundle');
