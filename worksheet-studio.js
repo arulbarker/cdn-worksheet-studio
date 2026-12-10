@@ -1200,6 +1200,15 @@ globalThis.WS = globalThis.WS || {};
     }
   };
 
+  const garis = {
+    icons(page) {
+      return WS.layouts['garis-tulis'].icons({ items: page.items[0].baris });
+    },
+    render(page, area, theme, ctx) {
+      return WS.layouts['garis-tulis'].render(Object.assign({}, page, { items: page.items[0].baris }), area, theme, ctx);
+    }
+  };
+
   function legacy(layout) {
     const lokal = page => page.items[0].mode === 'lokal';
     return {
@@ -1220,7 +1229,8 @@ globalThis.WS = globalThis.WS || {};
     'kode-beda': legacy(beda),
     'kode-titik': legacy(titik),
     'kode-bayangan': legacy(bayangan),
-    'kode-ukuran': legacy(ukuran)
+    'kode-ukuran': legacy(ukuran),
+    'kode-garis': legacy(garis)
   });
 })(globalThis.WS);
 
@@ -1816,10 +1826,6 @@ globalThis.WS = globalThis.WS || {};
 
   const JENIS = [
     {
-      id: 'ai-jejak-garis', grup: 'motorik', nama: 'Jejak Garis', judul: 'Ayo Menebalkan Garis!', instruksi: 'Tebalkan garis putus-putus dari gambar kiri ke kanan.',
-      plan: o => ({ activity: 'Pre-writing tracing activity: 5 horizontal rows of thick dotted guide lines (straight, zigzag, wavy, curved and loops); each line leads from a cute ' + o.tema + ' picture on the left to another ' + o.tema + ' picture on the right.' })
-    },
-    {
       id: 'ai-tebal-huruf', grup: 'huruf', nama: 'Menebalkan Huruf', judul: 'Ayo Menebalkan Huruf!', instruksi: 'Tebalkan huruf mengikuti titik-titik, lalu tulis sendiri.',
       plan: (o, rnd) => {
         const p = R.pick(rnd, HURUF);
@@ -1885,6 +1891,7 @@ globalThis.WS = globalThis.WS || {};
   const TITIK = { mudah: 10, sedang: 20, sulit: 30 };
   const BAYANGAN = { mudah: 4, sedang: 5, sulit: 6 };
   const UKURAN = { mudah: [0.4, 0.6, 0.8, 1], sedang: [0.55, 0.7, 0.85, 1], sulit: [0.7, 0.8, 0.9, 1] };
+  const GARIS = { mudah: 0.6, sedang: 1, sulit: 1.3 };
   const MIRIP = [['apel', 'jeruk'], ['kucing', 'anjing']];
 
   function bintang() {
@@ -2164,7 +2171,21 @@ globalThis.WS = globalThis.WS || {};
     }
   });
 
-  WS.paudKode = { HURUF, HURUF_LEVEL, HITUNG, POLA, BANDING, WARNAI, BEDA, MAZE, TITIK, BAYANGAN, UKURAN, MIRIP, BENTUK, normalize, sample };
+  define({
+    id: 'ai-jejak-garis', grup: 'motorik', nama: 'Jejak Garis', judul: 'Ayo Menebalkan Garis!', instruksi: 'Tebalkan garis putus-putus dari gambar kiri ke kanan.', layout: 'kode-garis', hasAnswers: false,
+    generatePage(params, rnd) {
+      let pool = WS.icons.pool(params.tema, rnd);
+      if (pool.names.length < 2) pool = WS.icons.pool('acak', rnd);
+      const nama = R.shuffle(rnd, Array.from(new Set(pool.names)));
+      const amp = GARIS[params.kesulitan] || GARIS.mudah;
+      const baris = R.shuffle(rnd, Object.keys(WS.shapes)).map((shape, i) => (
+        { from: nama[(2 * i) % nama.length], to: nama[(2 * i + 1) % nama.length], shape, amp }
+      ));
+      return lokal({ tema: pool.label, baris });
+    }
+  });
+
+  WS.paudKode = { HURUF, HURUF_LEVEL, HITUNG, POLA, BANDING, WARNAI, BEDA, MAZE, TITIK, BAYANGAN, UKURAN, GARIS, MIRIP, BENTUK, normalize, sample };
 })(globalThis.WS);
 
 /* ai/checker.js */
