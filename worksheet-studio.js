@@ -1209,6 +1209,43 @@ globalThis.WS = globalThis.WS || {};
     }
   };
 
+  const tebal = {
+    icons(page) {
+      return [page.items[0].icon];
+    },
+    render(page, area, theme, ctx) {
+      const it = page.items[0];
+      const headH = Math.min(area.h * 0.22, 56);
+      let out = frame(theme, area.x, area.y, area.w, headH);
+      const s = headH - 8;
+      out += WS.icons.use(it.icon, area.x + 4, area.y + 4, s, ctx.iconVariant);
+      const hx = area.x + s + 12;
+      out += S.text(hx, area.y + headH * 0.72, it.huruf + ' ' + it.huruf.toLowerCase(), { 'font-family': theme.font.body, 'font-weight': 'bold', 'font-size': headH * 0.62, fill: theme.ink });
+      const sisa = area.x + area.w - 6 - (hx + headH * 1.35);
+      out += label(theme, area.x + area.w - 6, area.y + headH * 0.62, it.kata, Math.max(3, Math.min(headH * 0.3, 12, sisa / (it.kata.length * 0.62))), { 'text-anchor': 'end', 'font-weight': 'bold' });
+      const rows = WS.fit.rows({ x: area.x, y: area.y + headH + 4, w: area.w, h: area.h - headH - 4 }, it.baris.length, 3);
+      rows.forEach((r, i) => {
+        const b = it.baris[i];
+        out += theme.rowBg(r.x, r.y, r.w, r.h);
+        const top = r.y + r.h * 0.16;
+        const base = r.y + r.h * 0.84;
+        const x1 = r.x + 3, x2 = r.x + r.w - 3;
+        out += S.el('line', { x1, y1: top, x2, y2: top, stroke: '#94a3b8', 'stroke-width': 0.4 });
+        out += S.el('line', { x1, y1: (top + base) / 2, x2, y2: (top + base) / 2, stroke: '#94a3b8', 'stroke-width': 0.4, 'stroke-dasharray': '2 1.6' });
+        out += S.el('line', { x1, y1: base, x2, y2: base, stroke: theme.ink, 'stroke-opacity': 0.6, 'stroke-width': 0.6 });
+        if (!b.teks) return;
+        const fs = (base - top) / 0.72 * (b.teks.length > 1 ? 0.8 : 1);
+        const unit = fs * (Array.from(b.teks).reduce((a, ch) => a + (/[MWmw]/.test(ch) ? 0.95 : 0.62), 0) + 0.5);
+        const count = Math.max(1, Math.floor((x2 - x1) / unit));
+        const step = (x2 - x1) / count;
+        for (let k = 0; k < (b.penuh ? count : 1); k++) {
+          out += S.text(x1 + (b.penuh ? step * (k + 0.5) : unit / 2), base, b.teks, { 'font-family': theme.font.body, 'font-size': fs, fill: '#b8c0cc', 'text-anchor': 'middle' });
+        }
+      });
+      return out;
+    }
+  };
+
   function legacy(layout) {
     const lokal = page => page.items[0].mode === 'lokal';
     return {
@@ -1230,7 +1267,8 @@ globalThis.WS = globalThis.WS || {};
     'kode-titik': legacy(titik),
     'kode-bayangan': legacy(bayangan),
     'kode-ukuran': legacy(ukuran),
-    'kode-garis': legacy(garis)
+    'kode-garis': legacy(garis),
+    'kode-tebal': legacy(tebal)
   });
 })(globalThis.WS);
 
@@ -1798,14 +1836,6 @@ globalThis.WS = globalThis.WS || {};
   const R = WS.rng;
   const TEMA_EN = { buah: 'fruits', hewan: 'cute animals', kendaraan: 'vehicles', alam: 'nature such as flowers, trees, sun and stars' };
   const ACAK = ['dinosaurs', 'ocean animals', 'farm animals', 'outer space', 'insects', 'vegetables', 'toys', 'jungle animals', 'transportation', 'weather', 'birds', 'cakes and sweets', 'musical instruments', 'Indonesian traditional food', 'pets', 'fruits', 'garden flowers', 'school supplies', 'camping', 'kitchen tools'];
-  const HURUF = [
-    ['A', 'Apel', 'red apple'], ['B', 'Bola', 'ball'], ['C', 'Cabai', 'red chili'], ['D', 'Domba', 'sheep'],
-    ['E', 'Es krim', 'ice cream cone'], ['F', 'Flamingo', 'flamingo'], ['G', 'Gajah', 'elephant'], ['H', 'Harimau', 'tiger'],
-    ['I', 'Ikan', 'fish'], ['J', 'Jeruk', 'orange fruit'], ['K', 'Kucing', 'cat'], ['L', 'Lebah', 'bee'],
-    ['M', 'Mobil', 'car'], ['N', 'Nanas', 'pineapple'], ['O', 'Obeng', 'screwdriver'], ['P', 'Pisang', 'banana'],
-    ['R', 'Rumah', 'house'], ['S', 'Sepeda', 'bicycle'], ['T', 'Tikus', 'mouse'], ['U', 'Ular', 'snake'],
-    ['W', 'Wortel', 'carrot'], ['Y', 'Yoyo', 'yo-yo'], ['Z', 'Zebra', 'zebra']
-  ];
   const RULES = 'Printable worksheet for Indonesian kindergarten children aged 4 to 6. Draw ONLY the activity area and let it fill the whole image. Do NOT draw any title, header, name field, date field, page border, logo or watermark. Use text only for single letters or numbers that the activity needs; every word must be correct Indonesian spelling. Leave clear white space for children to write or draw.';
 
   function style(gaya, lineArt) {
@@ -1825,14 +1855,6 @@ globalThis.WS = globalThis.WS || {};
   }
 
   const JENIS = [
-    {
-      id: 'ai-tebal-huruf', grup: 'huruf', nama: 'Menebalkan Huruf', judul: 'Ayo Menebalkan Huruf!', instruksi: 'Tebalkan huruf mengikuti titik-titik, lalu tulis sendiri.',
-      plan: (o, rnd) => {
-        const p = R.pick(rnd, HURUF);
-        const l = p[0].toLowerCase();
-        return { activity: 'Letter tracing worksheet for the letter "' + p[0] + l + '": a big example of capital ' + p[0] + ' and small ' + l + ' with numbered stroke arrows, then 4 rows of dotted letters ' + p[0] + ' and ' + l + ' to trace on handwriting guide lines, and a cute picture of ' + p[2] + ' (Indonesian word "' + p[1] + '").' };
-      }
-    },
     {
       id: 'ai-mewarnai', grup: 'mewarnai', nama: 'Halaman Mewarnai', judul: 'Ayo Mewarnai!', instruksi: 'Warnai gambar dengan warna kesukaanmu.',
       plan: o => ({ activity: 'Coloring page: one big simple scene about ' + o.tema + ' with large closed shapes, thick outlines and only a few small details, suitable for young children.', lineArt: true })
@@ -1861,7 +1883,7 @@ globalThis.WS = globalThis.WS || {};
     return JENIS.map(j => j.id);
   }
 
-  WS.aiCatalog = { ACAK, HURUF, RULES, style, temaText, ids };
+  WS.aiCatalog = { ACAK, RULES, style, temaText, ids };
 })(globalThis.WS);
 
 /* recipes/paud-kode.js */
@@ -1892,6 +1914,11 @@ globalThis.WS = globalThis.WS || {};
   const BAYANGAN = { mudah: 4, sedang: 5, sulit: 6 };
   const UKURAN = { mudah: [0.4, 0.6, 0.8, 1], sedang: [0.55, 0.7, 0.85, 1], sulit: [0.7, 0.8, 0.9, 1] };
   const GARIS = { mudah: 0.6, sedang: 1, sulit: 1.3 };
+  const TEBAL = {
+    mudah: [['L', true], ['l', true], ['L', true], ['l', true], ['L', false], ['l', false]],
+    sedang: [['L', true], ['l', true], ['L', false], ['l', false], ['K', true], ['K', false]],
+    sulit: [['L', false], ['l', false], ['K', true], ['K', false], ['K', false], ['', false]]
+  };
   const MIRIP = [['apel', 'jeruk'], ['kucing', 'anjing']];
 
   function bintang() {
@@ -2185,7 +2212,17 @@ globalThis.WS = globalThis.WS || {};
     }
   });
 
-  WS.paudKode = { HURUF, HURUF_LEVEL, HITUNG, POLA, BANDING, WARNAI, BEDA, MAZE, TITIK, BAYANGAN, UKURAN, GARIS, MIRIP, BENTUK, normalize, sample };
+  define({
+    id: 'ai-tebal-huruf', grup: 'huruf', nama: 'Menebalkan Huruf', judul: 'Ayo Menebalkan Huruf!', instruksi: 'Tebalkan huruf abu-abu, lalu tulis sendiri di garis kosong.', layout: 'kode-tebal', hasAnswers: false,
+    generatePage(params, rnd) {
+      const h = R.pick(rnd, HURUF);
+      const teks = { L: h[0], l: h[0].toLowerCase(), K: h[1], '': '' };
+      const baris = (TEBAL[params.kesulitan] || TEBAL.mudah).map(b => ({ teks: teks[b[0]], penuh: b[1] }));
+      return lokal({ huruf: h[0], kata: h[1], icon: h[2], baris });
+    }
+  });
+
+  WS.paudKode = { HURUF, HURUF_LEVEL, HITUNG, POLA, BANDING, WARNAI, BEDA, MAZE, TITIK, BAYANGAN, UKURAN, GARIS, TEBAL, MIRIP, BENTUK, normalize, sample };
 })(globalThis.WS);
 
 /* ai/checker.js */
